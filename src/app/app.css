@@ -495,3 +495,14 @@ legend {
   margin-left: 0;
   border-color: var(--amber);
 }
+
+.inline-button {
+  padding: 13px 4px;
+  margin: -13px 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}

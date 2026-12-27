@@ -314,6 +314,11 @@
             <p class="note" aria-live="polite">
               @if (notice()) {
                 {{ notice() }}
+              } @else if (savedAt(); as at) {
+                Saved result from {{ ago(at) }}.
+                <button type="button" class="inline-button" (click)="run(true)">
+                  Search again
+                </button>
               } @else if (r.kind === 'chain' || r.kind === 'gap') {
                 Checked {{ plural(progress()?.players ?? 0, 'player') }} and
                 {{ plural(progress()?.games ?? 0, 'game') }} in {{ elapsedLabel() }}. Tap a game to

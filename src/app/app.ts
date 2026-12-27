@@ -12,6 +12,9 @@ const GAMES_PER_PLAYER = 300;
 const PLAYERS_PER_ROUND = 60;
 const MIN_AUTO_DAYS = 30;
 const THEME_KEY = 'canibeat.theme';
+const RESULTS_KEY = 'canibeat.results';
+const RESULTS_KEPT = 20;
+const RESULT_MAX_AGE = 7 * DAY;
 
 type Row =
   | { kind: 'player'; player: Player; icon: string; end: boolean }
@@ -23,6 +26,25 @@ type Result =
   | { kind: 'gap'; rows: Row[]; gap: number }
   | { kind: 'nobody'; gamesInPeriod: number; lastLossAt?: number; scanned: number }
   | { kind: 'error'; message: string };
+
+/** A finished search as kept in the browser, so a refresh does not have to search again. */
+interface SavedResult {
+  key: string;
+  savedAt: number;
+  result: Result;
+  days: number | null;
+  progress: Progress | null;
+  elapsed: number;
+}
+
+function loadSaved(): SavedResult[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RESULTS_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
 
 function playerRows(links: Link[], fallback: Player, first: string, last: string): Row[] {
   if (!links.length) return [{ kind: 'player', player: fallback, icon: first || last, end: true }];
@@ -75,6 +97,8 @@ export class App {
   protected readonly days = signal<number | null>(null);
   protected readonly result = signal<Result | null>(null);
   protected readonly notice = signal('');
+  /** When the result on screen was found, if it came from the browser's saved results. */
+  protected readonly savedAt = signal<number | null>(null);
   protected readonly dark = signal(this.initialDark());
 
   protected readonly isDefaultTarget = computed(
@@ -191,11 +215,12 @@ export class App {
   }
 
   /** Starts a new search from the form values. */
-  protected async run(): Promise<void> {
+  protected async run(fresh = false): Promise<void> {
     const meName = this.me().trim();
     const targetName = this.target().trim();
     const site = this.platform();
     history.replaceState(null, '', `${location.pathname}?${this.queryString()}`);
+    if (!fresh && this.restore()) return;
     this.search = undefined;
     this.budget = 0;
     this.begin();
@@ -304,7 +329,8 @@ export class App {
 
   /** Looks at another round of players with the current search. */
   protected async keepSearching(): Promise<void> {
-    if (!this.search) return;
+    // A result restored after a refresh has no search in memory to carry on from.
+    if (!this.search) return this.run(true);
     this.begin();
     await this.loop();
   }
@@ -326,6 +352,7 @@ export class App {
     this.stopRequested = false;
     this.result.set(null);
     this.notice.set('');
+    this.savedAt.set(null);
     this.phase.set('searching');
     // A new search starts the clock at zero; "keep searching" carries on from where it stopped.
     if (!this.search) this.elapsed.set(0);
@@ -406,6 +433,67 @@ export class App {
     clearInterval(this.timer);
     this.result.set(result);
     this.phase.set(result ? 'done' : 'ask');
+    if (result && result.kind !== 'error') this.save(result);
+  }
+
+  // --- saved results -----------------------------------------------------------------------
+
+  /** Identifies a search: site, both players and the period. */
+  private searchKey(): string {
+    return [
+      this.platform().id,
+      this.me().trim().toLowerCase(),
+      this.target().trim().toLowerCase(),
+      this.period(),
+    ].join('|');
+  }
+
+  private save(result: Result): void {
+    const key = this.searchKey();
+    const entry: SavedResult = {
+      key,
+      savedAt: Date.now(),
+      result,
+      days: this.days(),
+      progress: this.progress(),
+      elapsed: this.elapsed(),
+    };
+    const others = loadSaved().filter((saved) => saved.key !== key);
+    try {
+      localStorage.setItem(RESULTS_KEY, JSON.stringify([entry, ...others].slice(0, RESULTS_KEPT)));
+    } catch {
+      // Storage is full or unavailable: the result just will not survive a refresh.
+    }
+  }
+
+  /** Shows the saved result for the current search, if there is a recent one. */
+  private restore(): boolean {
+    const key = this.searchKey();
+    const saved = loadSaved().find(
+      (entry) => entry.key === key && Date.now() - entry.savedAt < RESULT_MAX_AGE,
+    );
+    if (!saved) return false;
+    this.stop();
+    clearInterval(this.timer);
+    this.search = undefined;
+    this.days.set(saved.days);
+    this.progress.set(saved.progress);
+    this.elapsed.set(saved.elapsed);
+    this.notice.set('');
+    this.result.set(saved.result);
+    this.savedAt.set(saved.savedAt);
+    this.phase.set('done');
+    return true;
+  }
+
+  protected ago(at: number): string {
+    const minutes = Math.floor((Date.now() - at) / 60_000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${this.plural(minutes, 'minute')} ago`;
+    const hours = Math.floor(minutes / 60);
+    return hours < 24
+      ? `${this.plural(hours, 'hour')} ago`
+      : `${this.plural(Math.floor(hours / 24), 'day')} ago`;
   }
 
   // --- presentation ------------------------------------------------------------------------
