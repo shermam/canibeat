@@ -1,0 +1,348 @@
+<div class="page">
+  <header>
+    <a class="brand" href="." (click)="$event.preventDefault(); reset()">
+      <img src="logo.svg" width="26" height="26" alt="" />
+      <span>Can I Beat</span>
+    </a>
+    <div class="header-right">
+      @if (phase() === 'ask') {
+        @if (auth.token()) {
+          <button type="button" class="text-button" (click)="signOut()">Sign out</button>
+        } @else {
+          <button type="button" class="text-button" (click)="signIn()">Sign in</button>
+        }
+      } @else if (periodLabel()) {
+        <span class="chip"><app-icon name="clock" [size]="15" />{{ periodLabel() }}</span>
+      }
+      <button
+        type="button"
+        class="icon-button"
+        (click)="toggleTheme()"
+        [attr.aria-label]="dark() ? 'Switch to light mode' : 'Switch to dark mode'"
+      >
+        <app-icon [name]="dark() ? 'sun' : 'moon'" />
+      </button>
+    </div>
+  </header>
+
+  @switch (phase()) {
+    @case ('ask') {
+      <main>
+        <h1 class="question">
+          Can I beat {{ isDefaultTarget() ? 'Magnus Carlsen' : target().trim() || 'them' }}?
+        </h1>
+        <p class="lead">
+          You beat someone, who beat someone, who beat them. Find the chain of real games that
+          proves it.
+        </p>
+        <form (submit)="submit($event)">
+          <div class="field">
+            <label for="me">You</label>
+            <div class="input">
+              <app-icon name="pawn" />
+              <input
+                id="me"
+                type="text"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="Your Lichess username"
+                [value]="me()"
+                (input)="me.set($any($event.target).value)"
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label for="them">Can beat</label>
+            <div class="input">
+              <app-icon name="king" />
+              <input
+                id="them"
+                type="text"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="Their Lichess username"
+                [value]="target()"
+                (input)="target.set($any($event.target).value)"
+              />
+            </div>
+            @if (isDefaultTarget()) {
+              <div class="hint">GM Magnus Carlsen on Lichess</div>
+            }
+          </div>
+          <fieldset class="field">
+            <legend><app-icon name="clock" [size]="15" />Period</legend>
+            <div class="segments">
+              @for (option of periods; track option.value) {
+                <button
+                  type="button"
+                  [class.on]="period() === option.value"
+                  [attr.aria-pressed]="period() === option.value"
+                  (click)="period.set(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </div>
+            <div class="hint">
+              @if (period() === 'auto') {
+                Auto goes back to their last loss, and at least 30 days.
+              } @else {
+                Only games from the last {{ period() }} days count.
+              }
+            </div>
+          </fieldset>
+          <button type="submit" class="button green big" [disabled]="!canSearch()">
+            <app-icon name="chain" [size]="18" />Find my chain
+          </button>
+        </form>
+        <div class="foot">
+          <div class="pair">
+            <button type="button" class="platform on" aria-pressed="true">Lichess</button>
+            <button type="button" class="platform" disabled>Chess.com · later</button>
+          </div>
+          <p class="note">
+            Rated standard games only.
+            @if (auth.username(); as name) {
+              Signed in as {{ name }}.
+            } @else {
+              Signing in is optional and makes the search faster.
+            }
+          </p>
+        </div>
+      </main>
+    }
+
+    @case ('searching') {
+      <main>
+        <h1 class="title">Can {{ me().trim() }} beat {{ target().trim() }}?</h1>
+        <p class="lead">Searching from both ends until the two sides meet.</p>
+        <div class="card ends">
+          <div class="end">
+            <app-icon name="king" /><strong>{{ target().trim() }}</strong
+            ><span>{{ ratings().target }}</span>
+          </div>
+          <div class="side">
+            <div class="bar"></div>
+            <div>
+              <div class="count">
+                <app-icon name="beat" [size]="16" />{{
+                  plural(progress()?.canReach ?? 0, 'player')
+                }}
+                can reach them
+              </div>
+              <div class="hint">Lowest rated so far: {{ progress()?.lowest ?? '–' }}</div>
+            </div>
+          </div>
+          <div class="gap-line">
+            <div class="ring"></div>
+            @if (gap(); as g) {
+              <span>Gap to close: {{ g }} rating points</span>
+            } @else if (gap() === 0) {
+              <span>Ratings overlap. Looking for a shared player.</span>
+            } @else {
+              <span>Measuring the gap…</span>
+            }
+          </div>
+          <div class="side">
+            <div class="bar green"></div>
+            <div>
+              <div class="count">
+                <app-icon name="climb" [size]="16" />{{
+                  plural(progress()?.reachable ?? 0, 'player')
+                }}
+                you can reach
+              </div>
+              <div class="hint">Highest rated so far: {{ progress()?.highest ?? '–' }}</div>
+            </div>
+          </div>
+          <div class="end">
+            <app-icon name="pawn" /><strong>{{ me().trim() }}</strong
+            ><span>{{ ratings().me }}</span>
+          </div>
+        </div>
+        <div class="status" aria-live="polite">
+          <div class="count"><app-icon name="search" [size]="16" />{{ status() }}</div>
+          <div class="hint">
+            {{ plural(progress()?.players ?? 0, 'player') }} checked ·
+            {{ plural(progress()?.games ?? 0, 'game') }} read · {{ elapsedLabel() }}
+          </div>
+        </div>
+        <div class="foot">
+          <p class="note">
+            Lichess lets us read about 25 games a second, one player at a time, so long chains can
+            take a few minutes.
+          </p>
+          <button type="button" class="button ghost" (click)="stop()">
+            <app-icon name="stop" [size]="18" />Stop and show the closest chain
+          </button>
+        </div>
+      </main>
+    }
+
+    @case ('done') {
+      <main>
+        @if (result(); as r) {
+          @switch (r.kind) {
+            @case ('chain') {
+              @if (r.draws === 0) {
+                <h1 class="verdict green">Yes.</h1>
+                <p class="summary">
+                  {{ me().trim() }} can beat {{ target().trim() }}, in
+                  {{ plural(r.games, 'game') }}.
+                </p>
+              } @else {
+                <h1 class="verdict amber">Almost.</h1>
+                <p class="summary">
+                  No all-wins chain in the last {{ periodLabel() }}. The closest one has
+                  {{ plural(r.games - r.draws, 'win') }} and {{ plural(r.draws, 'draw') }}.
+                </p>
+              }
+            }
+            @case ('gap') {
+              <h1 class="verdict amber">Not yet.</h1>
+              <p class="summary">
+                No chain in the last {{ periodLabel() }} after checking
+                {{ plural(progress()?.players ?? 0, 'player') }}.
+                @if (r.gap > 0) {
+                  The two sides are still {{ r.gap }} rating points apart.
+                } @else {
+                  The two sides overlap in rating but share no player yet.
+                }
+              </p>
+            }
+            @case ('nobody') {
+              <div class="crown"><app-icon name="king" [size]="44" /></div>
+              <h1 class="verdict">Nobody can.</h1>
+              <p class="summary">
+                @if (period() === 'auto') {
+                  {{ target().trim() }} has not lost any of their last
+                  {{ plural(r.scanned, 'rated game') }} on Lichess, so no chain can reach them.
+                } @else {
+                  {{ target().trim() }} has not lost a rated game on Lichess in the last
+                  {{ periodLabel() }}, so no chain can reach them.
+                }
+              </p>
+              @if (period() !== 'auto') {
+                <div class="card facts">
+                  <div>
+                    <span>Their games in the last {{ periodLabel() }}</span
+                    ><strong>{{ r.gamesInPeriod }}</strong>
+                  </div>
+                  <div>
+                    <span>Their last loss</span
+                    ><strong>{{ r.lastLossAt ? daysAgo(r.lastLossAt) : 'none found' }}</strong>
+                  </div>
+                </div>
+                @if (r.lastLossAt) {
+                  <p class="lead">
+                    You picked {{ periodLabel() }}. Auto would go back far enough to include that
+                    loss.
+                  </p>
+                }
+              }
+            }
+            @case ('error') {
+              <h1 class="verdict">Hmm.</h1>
+              <p class="summary">{{ r.message }}</p>
+            }
+          }
+
+          @if (r.kind === 'chain' || r.kind === 'gap') {
+            <ol class="chain">
+              @for (row of r.rows; track $index) {
+                @switch (row.kind) {
+                  @case ('player') {
+                    <li class="player" [class.end]="row.end">
+                      <app-icon [name]="row.icon" />
+                      <a
+                        [href]="'https://lichess.org/@/' + row.player.id"
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        @if (row.player.title) {
+                          <span class="title-tag">{{ row.player.title }}</span>
+                        }
+                        {{ row.player.name }}
+                      </a>
+                      <span>{{ row.player.rating }}</span>
+                    </li>
+                  }
+                  @case ('link') {
+                    <li class="link" [class.draw]="row.link.draw">
+                      <app-icon [name]="row.link.draw ? 'draw' : 'beat'" [size]="16" />
+                      <strong>{{ row.link.draw ? 'drew with' : 'beat' }}</strong>
+                      <a
+                        [href]="'https://lichess.org/' + row.link.gameId"
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        <app-icon [name]="speedIcon(row.link.speed)" [size]="14" />{{
+                          gameLabel(row.link)
+                        }}
+                      </a>
+                    </li>
+                  }
+                  @case ('gap') {
+                    <li class="link missing">
+                      <div class="ring"></div>
+                      <strong>{{
+                        row.gap > 0
+                          ? 'no link yet · ' + row.gap + ' rating points apart'
+                          : 'no link yet'
+                      }}</strong>
+                    </li>
+                  }
+                }
+              }
+            </ol>
+          }
+
+          <div class="foot">
+            <p class="note" aria-live="polite">
+              @if (notice()) {
+                {{ notice() }}
+              } @else if (r.kind === 'chain' || r.kind === 'gap') {
+                Checked {{ plural(progress()?.players ?? 0, 'player') }} and
+                {{ plural(progress()?.games ?? 0, 'game') }} in {{ elapsedLabel() }}. Tap a game to
+                open it on Lichess.
+              }
+            </p>
+            <div class="pair">
+              @switch (r.kind) {
+                @case ('chain') {
+                  @if (r.draws === 0) {
+                    <button type="button" class="button green" (click)="share()">
+                      <app-icon name="share" [size]="18" />Share the proof
+                    </button>
+                  } @else {
+                    <button type="button" class="button solid" (click)="keepSearching()">
+                      <app-icon name="search" [size]="18" />Keep searching
+                    </button>
+                  }
+                }
+                @case ('gap') {
+                  <button type="button" class="button solid" (click)="keepSearching()">
+                    <app-icon name="search" [size]="18" />Keep searching
+                  </button>
+                }
+                @case ('nobody') {
+                  @if (period() !== 'auto' && r.lastLossAt) {
+                    <button type="button" class="button solid" (click)="runWith('auto')">
+                      <app-icon name="clock" [size]="18" />Use Auto
+                    </button>
+                  }
+                }
+                @case ('error') {
+                  <button type="button" class="button solid" (click)="run()">Try again</button>
+                }
+              }
+              <button type="button" class="button ghost" (click)="reset()">Try someone else</button>
+            </div>
+          </div>
+        }
+      </main>
+    }
+  }
+</div>
