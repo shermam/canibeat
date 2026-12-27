@@ -1,0 +1,124 @@
+/* Shared by the static About and Privacy pages. Colours match src/styles.css. */
+:root {
+  color-scheme: light;
+  --bg: #fbfbf8;
+  --card: #ffffff;
+  --ink: #16181a;
+  --sub: #4a4f55;
+  --line: #dee0e2;
+  --green: #17603d;
+  --link-hover: #0e4129;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121416;
+  --card: #1b1e21;
+  --ink: #f1f2ee;
+  --sub: #b9bec4;
+  --line: #30353a;
+  --green: #6fd3a0;
+  --link-hover: #a5e6c5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #121416;
+    --card: #1b1e21;
+    --ink: #f1f2ee;
+    --sub: #b9bec4;
+    --line: #30353a;
+    --green: #6fd3a0;
+    --link-hover: #a5e6c5;
+  }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.6 Inter,
+    system-ui,
+    sans-serif;
+}
+.page {
+  box-sizing: border-box;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+header {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 0;
+  color: var(--ink);
+  text-decoration: none;
+  font:
+    700 17px 'Space Grotesk',
+    sans-serif;
+  letter-spacing: -0.2px;
+}
+h1,
+h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+h1 {
+  margin: 0 0 12px;
+  font-size: 36px;
+}
+h2 {
+  margin: 36px 0 8px;
+  font-size: 22px;
+}
+p,
+ul,
+ol {
+  margin: 0 0 14px;
+}
+li {
+  margin-bottom: 6px;
+}
+.lead {
+  font-size: 18px;
+  color: var(--sub);
+}
+a {
+  color: var(--green);
+}
+a:hover {
+  color: var(--link-hover);
+}
+.cta {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 13px 22px;
+  border-radius: 12px;
+  background: #17603d;
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cta:hover {
+  color: #ffffff;
+  background: #0e4129;
+}
+footer {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--sub);
+}
+footer a {
+  display: inline-block;
+  padding: 10px 0;
+  margin-right: 16px;
+}

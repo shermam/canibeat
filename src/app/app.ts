@@ -4,6 +4,7 @@ import { didLose, fetchGames, PlayerNotFound, scanForLastLoss } from './core/gam
 import { DAY, Game, Link, Player } from './core/model';
 import { ChainSearch, NearMiss, Progress } from './core/search';
 import { Platform, PlatformId, PLATFORMS } from './core/platform';
+import { Ad } from './ad';
 import { Icon } from './icon';
 
 export type Period = 'auto' | 30 | 90 | 365;
@@ -69,7 +70,7 @@ function playerRows(links: Link[], fallback: Player, first: string, last: string
 
 @Component({
   selector: 'app-root',
-  imports: [Icon],
+  imports: [Ad, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.css',

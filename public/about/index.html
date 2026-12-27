@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>About · Can I Beat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How Can I Beat finds a chain of real chess games linking you to any player, and the rules it follows." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="../logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../pages.css" />
+    <script>
+      try {
+        var t = localStorage.getItem('canibeat.theme');
+        if (t) document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6507053205673449" crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="brand" href="../"><img src="../logo.svg" width="26" height="26" alt="" />Can I Beat</a>
+      </header>
+      <main>
+        <h1>About Can I Beat</h1>
+        <p class="lead">A fun play on the transitivity of chess: if I beat Anna, and Anna beat Boris, and Boris beat Magnus Carlsen, then surely I can beat Magnus Carlsen.</p>
+        <p>Of course that is not how chess works. But the chain of games is real, and following it from your own account up to a world champion is a surprisingly good way to see how connected online chess is. In our own tests, a club player was six to eight games away from the very best.</p>
+        <a class="cta" href="../">Find my chain</a>
+
+        <h2>How it works</h2>
+        <ol>
+          <li><strong>Pick two players.</strong> Enter your username and the player you want to beat, on Lichess or on Chess.com. By default the opponent is Magnus Carlsen.</li>
+          <li><strong>The app reads the opponent's recent games</strong> and finds everyone who beat them in the period.</li>
+          <li><strong>It then searches from both ends at once.</strong> From your side it collects the players you beat, then the players they beat, and so on. From the other side it collects the players who beat your opponent, then the players who beat them.</li>
+          <li><strong>When one player shows up on both sides, the chain is complete.</strong> You see every game in it, with a link to open each one on the site where it was played.</li>
+        </ol>
+
+        <h2>The rules</h2>
+        <ul>
+          <li><strong>Only rated games of standard chess count.</strong> Casual games and variants such as Chess960 are ignored. Any time control counts, from bullet to correspondence.</li>
+          <li><strong>Every game must fall inside the period.</strong> People get better over time, so a win from five years ago proves little. You can choose 30 days, 90 days or a year.</li>
+          <li><strong>The default period is automatic.</strong> It goes back to your opponent's most recent loss, and never less than 30 days. Without a loss in the period there is nothing for a chain to end on.</li>
+          <li><strong>A chain stays on one site.</strong> Accounts on Lichess and Chess.com cannot be linked to each other, so the whole chain uses games from the site you picked.</li>
+          <li><strong>At most the 300 most recent games per player are read,</strong> to keep the search reasonably quick.</li>
+        </ul>
+
+        <h2>What the answers mean</h2>
+        <ul>
+          <li><strong>Yes.</strong> A chain made only of wins exists. Share it and enjoy the bragging rights.</li>
+          <li><strong>Almost.</strong> No all-wins chain was found, but there is one where a link is a draw. The chain with the fewest draws is shown.</li>
+          <li><strong>Not yet.</strong> The two sides did not meet after checking a round of players. You see how far each side got and the rating gap between them, and you can keep searching.</li>
+          <li><strong>Nobody can.</strong> Your opponent did not lose a single rated game in the period, so no chain can reach them. Try a longer period.</li>
+        </ul>
+
+        <h2>Questions</h2>
+        <p><strong>Why does it take a minute or two?</strong><br />Everything happens in your browser. The app downloads one player's games at a time, which is the pace Lichess and Chess.com ask for, and a typical chain needs the games of five to twenty players.</p>
+        <p><strong>Why did I get a different chain than last time?</strong><br />New games are played every minute, and the search stops at the first chain it finds, not the shortest possible one.</p>
+        <p><strong>Is the result saved?</strong><br />Yes, in your own browser. Reloading the page shows the saved chain, and you can always search again.</p>
+        <p><strong>Do I need an account?</strong><br />No. Signing in with Lichess is optional: it fills in your username and lets the app download games a little faster.</p>
+
+        <h2>Credits</h2>
+        <p>Game data comes from the public <a href="https://lichess.org/api">Lichess API</a> and the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Can I Beat is an independent hobby project and is not affiliated with Lichess, Chess.com or any player shown in a chain. The source code is on <a href="https://github.com/shermam/canibeat">GitHub</a>.</p>
+      </main>
+      <footer>
+        <a href="../">Find a chain</a><a href="../about/">About</a><a href="../privacy/">Privacy</a>
+      </footer>
+    </div>
+  </body>
+</html>

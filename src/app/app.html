@@ -310,6 +310,10 @@
             </ol>
           }
 
+          @if (r.kind !== 'error') {
+            <app-ad />
+          }
+
           <div class="foot">
             <p class="note" aria-live="polite">
               @if (notice()) {
@@ -361,4 +365,9 @@
       </main>
     }
   }
+  <nav class="site-links" aria-label="About this site">
+    <a href="about/">About</a>
+    <a href="privacy/">Privacy</a>
+    <a href="https://github.com/shermam/canibeat" target="_blank" rel="noopener">Source</a>
+  </nav>
 </div>
