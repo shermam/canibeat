@@ -506,3 +506,15 @@ legend {
   font-weight: 600;
   text-decoration: underline;
 }
+
+.site-links {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: 13px;
+}
+
+.site-links a {
+  padding: 12px 0;
+  color: var(--mute);
+}

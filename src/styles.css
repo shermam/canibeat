@@ -89,3 +89,8 @@ button:disabled {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
+
+/* An ad slot that AdSense could not fill takes no space. */
+ins.adsbygoogle[data-ad-status='unfilled'] {
+  display: none !important;
+}
