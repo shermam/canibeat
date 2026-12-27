@@ -6,10 +6,12 @@
     </a>
     <div class="header-right">
       @if (phase() === 'ask') {
-        @if (auth.token()) {
-          <button type="button" class="text-button" (click)="signOut()">Sign out</button>
-        } @else {
-          <button type="button" class="text-button" (click)="signIn()">Sign in</button>
+        @if (platform().canSignIn) {
+          @if (auth.token()) {
+            <button type="button" class="text-button" (click)="signOut()">Sign out</button>
+          } @else {
+            <button type="button" class="text-button" (click)="signIn()">Sign in</button>
+          }
         }
       } @else if (periodLabel()) {
         <span class="chip"><app-icon name="clock" [size]="15" />{{ periodLabel() }}</span>
@@ -46,7 +48,7 @@
                 autocomplete="username"
                 autocapitalize="none"
                 spellcheck="false"
-                placeholder="Your Lichess username"
+                [placeholder]="'Your ' + platform().name + ' username'"
                 [value]="me()"
                 (input)="me.set($any($event.target).value)"
               />
@@ -62,13 +64,13 @@
                 autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
-                placeholder="Their Lichess username"
+                [placeholder]="'Their ' + platform().name + ' username'"
                 [value]="target()"
                 (input)="target.set($any($event.target).value)"
               />
             </div>
             @if (isDefaultTarget()) {
-              <div class="hint">GM Magnus Carlsen on Lichess</div>
+              <div class="hint">GM Magnus Carlsen on {{ platform().name }}</div>
             }
           </div>
           <fieldset class="field">
@@ -99,15 +101,28 @@
         </form>
         <div class="foot">
           <div class="pair">
-            <button type="button" class="platform on" aria-pressed="true">Lichess</button>
-            <button type="button" class="platform" disabled>Chess.com · later</button>
+            @for (site of platforms; track site.id) {
+              <button
+                type="button"
+                class="platform"
+                [class.on]="platform().id === site.id"
+                [attr.aria-pressed]="platform().id === site.id"
+                (click)="setPlatform(site.id)"
+              >
+                {{ site.name }}
+              </button>
+            }
           </div>
           <p class="note">
             Rated standard games only.
-            @if (auth.username(); as name) {
-              Signed in as {{ name }}.
+            @if (platform().canSignIn) {
+              @if (auth.username(); as name) {
+                Signed in as {{ name }}.
+              } @else {
+                Signing in is optional and makes the search faster.
+              }
             } @else {
-              Signing in is optional and makes the search faster.
+              No sign-in needed: {{ platform().name }} game records are public.
             }
           </p>
         </div>
@@ -171,8 +186,7 @@
         </div>
         <div class="foot">
           <p class="note">
-            Lichess lets us read about 25 games a second, one player at a time, so long chains can
-            take a few minutes.
+            {{ platform().pace }}
           </p>
           <button type="button" class="button ghost" (click)="stop()">
             <app-icon name="stop" [size]="18" />Stop and show the closest chain
@@ -218,10 +232,11 @@
               <p class="summary">
                 @if (period() === 'auto') {
                   {{ target().trim() }} has not lost any of their last
-                  {{ plural(r.scanned, 'rated game') }} on Lichess, so no chain can reach them.
+                  {{ plural(r.scanned, 'rated game') }} on {{ platform().name }}, so no chain can
+                  reach them.
                 } @else {
-                  {{ target().trim() }} has not lost a rated game on Lichess in the last
-                  {{ periodLabel() }}, so no chain can reach them.
+                  {{ target().trim() }} has not lost a rated game on {{ platform().name }} in the
+                  last {{ periodLabel() }}, so no chain can reach them.
                 }
               </p>
               @if (period() !== 'auto') {
@@ -257,7 +272,7 @@
                     <li class="player" [class.end]="row.end">
                       <app-icon [name]="row.icon" />
                       <a
-                        [href]="'https://lichess.org/@/' + row.player.id"
+                        [href]="platform().playerUrl(row.player.id)"
                         target="_blank"
                         rel="noopener"
                       >
@@ -273,11 +288,7 @@
                     <li class="link" [class.draw]="row.link.draw">
                       <app-icon [name]="row.link.draw ? 'draw' : 'beat'" [size]="16" />
                       <strong>{{ row.link.draw ? 'drew with' : 'beat' }}</strong>
-                      <a
-                        [href]="'https://lichess.org/' + row.link.gameId"
-                        target="_blank"
-                        rel="noopener"
-                      >
+                      <a [href]="row.link.url" target="_blank" rel="noopener">
                         <app-icon [name]="speedIcon(row.link.speed)" [size]="14" />{{
                           gameLabel(row.link)
                         }}
@@ -306,7 +317,7 @@
               } @else if (r.kind === 'chain' || r.kind === 'gap') {
                 Checked {{ plural(progress()?.players ?? 0, 'player') }} and
                 {{ plural(progress()?.games ?? 0, 'game') }} in {{ elapsedLabel() }}. Tap a game to
-                open it on Lichess.
+                open it on {{ platform().name }}.
               }
             </p>
             <div class="pair">

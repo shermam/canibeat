@@ -7,6 +7,8 @@ export interface Player {
 
 export interface Game {
   id: string;
+  /** Where the game can be viewed. */
+  url: string;
   /** When the game was played, in epoch milliseconds. */
   at: number;
   speed: string;
@@ -20,7 +22,7 @@ export interface Link {
   from: Player;
   to: Player;
   draw: boolean;
-  gameId: string;
+  url: string;
   speed: string;
   at: number;
 }
