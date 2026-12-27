@@ -318,6 +318,11 @@
             <p class="note" aria-live="polite">
               @if (notice()) {
                 {{ notice() }}
+              } @else if (shared()) {
+                Shared proof. Tap a game to check it on {{ platform().name }}.
+                <button type="button" class="inline-button" (click)="run(true)">
+                  Search again
+                </button>
               } @else if (savedAt(); as at) {
                 Saved result from {{ ago(at) }}.
                 <button type="button" class="inline-button" (click)="run(true)">
