@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { LichessAuth } from './core/auth';
-import { didLose, fetchGames, PlayerNotFound, scanForLastLoss } from './core/lichess';
+import { didLose, fetchGames, PlayerNotFound, scanForLastLoss } from './core/games';
 import { DAY, Game, Link, Player } from './core/model';
 import { ChainSearch, NearMiss, Progress } from './core/search';
+import { Platform, PlatformId, PLATFORMS } from './core/platform';
 import { Icon } from './icon';
 
 export type Period = 'auto' | 30 | 90 | 365;
 
-const DEFAULT_TARGET = 'DrNykterstein';
 const GAMES_PER_PLAYER = 300;
 const PLAYERS_PER_ROUND = 60;
 const MIN_AUTO_DAYS = 30;
@@ -56,7 +56,9 @@ export class App {
   protected readonly auth = inject(LichessAuth);
 
   protected readonly me = signal('');
-  protected readonly target = signal(DEFAULT_TARGET);
+  protected readonly platform = signal<Platform>(PLATFORMS.lichess);
+  protected readonly platforms = Object.values(PLATFORMS);
+  protected readonly target = signal(PLATFORMS.lichess.defaultTarget);
   protected readonly period = signal<Period>('auto');
   protected readonly periods: { value: Period; label: string }[] = [
     { value: 'auto', label: 'Auto' },
@@ -76,7 +78,7 @@ export class App {
   protected readonly dark = signal(this.initialDark());
 
   protected readonly isDefaultTarget = computed(
-    () => this.target().trim().toLowerCase() === DEFAULT_TARGET.toLowerCase(),
+    () => this.target().trim().toLowerCase() === this.platform().defaultTarget.toLowerCase(),
   );
   protected readonly canSearch = computed(() => !!this.me().trim() && !!this.target().trim());
   protected readonly gap = computed(() => {
@@ -121,8 +123,12 @@ export class App {
       history.replaceState(null, '', location.pathname + (returnTo ? `?${returnTo}` : ''));
     }
     const days = Number(query.get('days'));
-    this.me.set(query.get('me') ?? this.auth.username() ?? '');
-    this.target.set(query.get('vs') ?? DEFAULT_TARGET);
+    this.me.set(
+      query.get('me') ?? (query.get('site') === 'chesscom' ? '' : this.auth.username()) ?? '',
+    );
+    const platform = query.get('site') === 'chesscom' ? PLATFORMS.chesscom : PLATFORMS.lichess;
+    this.platform.set(platform);
+    this.target.set(query.get('vs') ?? platform.defaultTarget);
     this.period.set(days === 30 || days === 90 || days === 365 ? days : 'auto');
     if (query.get('me') && query.get('vs')) void this.run();
   }
@@ -152,6 +158,13 @@ export class App {
     void this.auth.login(this.queryString());
   }
 
+  /** Switches site, swapping Magnus's account on one site for his account on the other. */
+  protected setPlatform(id: PlatformId): void {
+    const next = PLATFORMS[id];
+    if (!this.target().trim() || this.isDefaultTarget()) this.target.set(next.defaultTarget);
+    this.platform.set(next);
+  }
+
   protected signOut(): void {
     this.auth.logout();
   }
@@ -160,6 +173,7 @@ export class App {
 
   private queryString(): string {
     const params = new URLSearchParams();
+    if (this.platform().id !== 'lichess') params.set('site', this.platform().id);
     if (this.me().trim()) params.set('me', this.me().trim());
     if (this.target().trim()) params.set('vs', this.target().trim());
     if (this.period() !== 'auto') params.set('days', String(this.period()));
@@ -180,6 +194,7 @@ export class App {
   protected async run(): Promise<void> {
     const meName = this.me().trim();
     const targetName = this.target().trim();
+    const site = this.platform();
     history.replaceState(null, '', `${location.pathname}?${this.queryString()}`);
     this.search = undefined;
     this.budget = 0;
@@ -198,8 +213,8 @@ export class App {
     const signal = this.abort!.signal;
     const options = {
       signal,
-      token: this.auth.token(),
-      onWait: () => this.status.set('Lichess asked us to slow down. Waiting a minute…'),
+      token: site.canSignIn ? this.auth.token() : null,
+      onWait: () => this.status.set(`${site.name} asked us to slow down. Waiting a moment…`),
     };
     const now = Date.now();
     const cache = new Map<string, Game[]>();
@@ -212,7 +227,7 @@ export class App {
       let targetGames: Game[];
       if (this.period() === 'auto') {
         this.status.set(`Looking for ${targetName}'s last loss…`);
-        const scan = await scanForLastLoss(targetName, {
+        const scan = await scanForLastLoss(site.stream, targetName, {
           ...options,
           minDays: MIN_AUTO_DAYS,
           minGames: GAMES_PER_PLAYER,
@@ -231,10 +246,18 @@ export class App {
       } else {
         since = now - (this.period() as number) * DAY;
         this.status.set(`Reading ${targetName}'s games…`);
-        targetGames = await fetchGames(targetName, { ...options, since, max: GAMES_PER_PLAYER });
+        targetGames = await fetchGames(site.stream, targetName, {
+          ...options,
+          since,
+          max: GAMES_PER_PLAYER,
+        });
         if (!targetGames.some((game) => !game.winner || didLose(game, targetId))) {
           this.status.set(`Looking for ${targetName}'s last loss…`);
-          const scan = await scanForLastLoss(targetName, { ...options, minDays: 0, now });
+          const scan = await scanForLastLoss(site.stream, targetName, {
+            ...options,
+            minDays: 0,
+            now,
+          });
           return this.finish({
             kind: 'nobody',
             gamesInPeriod: targetGames.length,
@@ -247,7 +270,10 @@ export class App {
 
       // 2. Me: fails early on a mistyped name.
       this.status.set(`Reading ${meName}'s games…`);
-      cache.set(meId, await fetchGames(meName, { ...options, since, max: GAMES_PER_PLAYER }));
+      cache.set(
+        meId,
+        await fetchGames(site.stream, meName, { ...options, since, max: GAMES_PER_PLAYER }),
+      );
 
       this.search = new ChainSearch(
         { id: meId, name: meName },
@@ -256,7 +282,7 @@ export class App {
           const cached = cache.get(id);
           if (cached) return cached;
           try {
-            const games = await fetchGames(id, {
+            const games = await fetchGames(site.stream, id, {
               ...options,
               signal: stepSignal,
               since,
@@ -372,7 +398,7 @@ export class App {
     const message =
       error instanceof PlayerNotFound
         ? `${error.message}. Check the spelling and try again.`
-        : 'Could not reach Lichess. Check your connection and try again.';
+        : `Could not reach ${this.platform().name}. Check your connection and try again.`;
     this.finish({ kind: 'error', message });
   }
 

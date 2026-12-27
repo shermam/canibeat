@@ -1,4 +1,5 @@
-import { didLose, parseGame, scanForLastLoss } from './lichess';
+import { didLose, scanForLastLoss } from './games';
+import { parseLichessGame as parseGame, streamLichessGames } from './lichess';
 import { DAY } from './model';
 
 const raw = (over: Record<string, unknown> = {}) => ({
@@ -21,6 +22,7 @@ describe('parseGame', () => {
     const game = parseGame(raw())!;
     expect(game.black).toEqual({ id: 'bob', name: 'Bob', title: 'GM', rating: 2700 });
     expect(game.winner).toBe('black');
+    expect(game.url).toBe('https://lichess.org/abc');
     expect(didLose(game, 'alice')).toBe(true);
     expect(didLose(game, 'bob')).toBe(false);
   });
@@ -61,21 +63,21 @@ describe('scanForLastLoss', () => {
       daysAgo(285, 'black'),
       daysAgo(300, 'black'),
     ]);
-    const scan = await scanForLastLoss('alice', { now, minDays: 30 });
+    const scan = await scanForLastLoss(streamLichessGames, 'alice', { now, minDays: 30 });
     expect(scan.lastLossAt).toBe(now - 285 * DAY);
     expect(scan.games.map((game) => game.id)).toEqual(['d40', 'd100', 'd285']);
   });
 
   it('keeps reading to the minimum period after a recent loss', async () => {
     serve([daysAgo(1, 'black'), daysAgo(10, 'white'), daysAgo(31, 'white'), daysAgo(50, 'white')]);
-    const scan = await scanForLastLoss('alice', { now, minDays: 30 });
+    const scan = await scanForLastLoss(streamLichessGames, 'alice', { now, minDays: 30 });
     expect(scan.lastLossAt).toBe(now - 1 * DAY);
     expect(scan.games.map((game) => game.id)).toEqual(['d1', 'd10', 'd31']);
   });
 
   it('reports no loss for an unbeaten player', async () => {
     serve([daysAgo(1, 'white'), daysAgo(2, 'white')]);
-    const scan = await scanForLastLoss('alice', { now });
+    const scan = await scanForLastLoss(streamLichessGames, 'alice', { now });
     expect(scan.lastLossAt).toBeUndefined();
     expect(scan.games.length).toBe(2);
   });

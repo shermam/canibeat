@@ -10,6 +10,7 @@ function world(ratings: Record<string, number>, results: string[]) {
     const [a, b] = result.split(draw ? '=' : '>');
     return {
       id: `g${i}`,
+      url: `https://example.org/g${i}`,
       at: 1000 - i,
       speed: 'blitz',
       white: player(a, ratings[a]),

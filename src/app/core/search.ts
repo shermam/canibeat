@@ -108,7 +108,7 @@ export class ChainSearch {
         from: forward ? self : opponent,
         to: forward ? opponent : self,
         draw,
-        gameId: game.id,
+        url: game.url,
         speed: game.speed,
         at: game.at,
       };
