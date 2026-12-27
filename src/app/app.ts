@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { LichessAuth } from './core/auth';
 import { didLose, fetchGames, PlayerNotFound, scanForLastLoss } from './core/games';
 import { DAY, Game, Link, Player } from './core/model';
+import { decodeProof, encodeProof } from './core/proof';
 import { ChainSearch, NearMiss, Progress } from './core/search';
 import { Platform, PlatformId, PLATFORMS } from './core/platform';
 import { Ad } from './ad';
@@ -100,6 +101,8 @@ export class App {
   protected readonly notice = signal('');
   /** When the result on screen was found, if it came from the browser's saved results. */
   protected readonly savedAt = signal<number | null>(null);
+  /** True when the chain on screen was read from a shared link, not found by a search here. */
+  protected readonly shared = signal(false);
   protected readonly dark = signal(this.initialDark());
 
   protected readonly isDefaultTarget = computed(
@@ -155,7 +158,11 @@ export class App {
     this.platform.set(platform);
     this.target.set(query.get('vs') ?? platform.defaultTarget);
     this.period.set(days === 30 || days === 90 || days === 365 ? days : 'auto');
-    if (query.get('me') && query.get('vs')) void this.run();
+    if (!query.get('me') || !query.get('vs')) return;
+    const proof = query.get('proof');
+    const links = proof ? decodeProof(proof, platform.id) : null;
+    if (links && this.showShared(links, Number(query.get('span')))) return;
+    void this.run();
   }
 
   // --- theme -------------------------------------------------------------------------------
@@ -205,6 +212,37 @@ export class App {
     return params.toString();
   }
 
+  /** Puts the search, and the chain itself when there is one, in the address bar for sharing. */
+  private syncUrl(): void {
+    let query = this.queryString();
+    const result = this.result();
+    if (result?.kind === 'chain') {
+      const links = result.rows.flatMap((row) => (row.kind === 'link' ? [row.link] : []));
+      const proof = encodeProof(links, this.platform().id);
+      // The proof only uses URL-safe characters, so it is appended as is to keep the link short.
+      if (proof) query += `${this.days() ? `&span=${this.days()}` : ''}&proof=${proof}`;
+    }
+    history.replaceState(null, '', `${location.pathname}?${query}`);
+  }
+
+  /** Shows a chain that arrived in a shared link, if it really runs from `me` to the target. */
+  private showShared(links: Link[], span: number): boolean {
+    const me = this.me().trim().toLowerCase();
+    const target = this.target().trim().toLowerCase();
+    if (links[0].from.id !== me || links[links.length - 1].to.id !== target) return false;
+    this.days.set(Number.isInteger(span) && span > 0 && span < 100_000 ? span : null);
+    this.progress.set(null);
+    this.result.set({
+      kind: 'chain',
+      rows: playerRows(links, links[0].from, 'pawn', 'king'),
+      games: links.length,
+      draws: links.filter((link) => link.draw).length,
+    });
+    this.shared.set(true);
+    this.phase.set('done');
+    return true;
+  }
+
   protected submit(event: Event): void {
     event.preventDefault();
     if (this.canSearch()) void this.run();
@@ -220,8 +258,8 @@ export class App {
     const meName = this.me().trim();
     const targetName = this.target().trim();
     const site = this.platform();
-    history.replaceState(null, '', `${location.pathname}?${this.queryString()}`);
     if (!fresh && this.restore()) return;
+    history.replaceState(null, '', `${location.pathname}?${this.queryString()}`);
     this.search = undefined;
     this.budget = 0;
     this.begin();
@@ -346,6 +384,8 @@ export class App {
     this.phase.set('ask');
     this.result.set(null);
     this.notice.set('');
+    this.shared.set(false);
+    this.syncUrl();
   }
 
   private begin(): void {
@@ -354,6 +394,7 @@ export class App {
     this.result.set(null);
     this.notice.set('');
     this.savedAt.set(null);
+    this.shared.set(false);
     this.phase.set('searching');
     // A new search starts the clock at zero; "keep searching" carries on from where it stopped.
     if (!this.search) this.elapsed.set(0);
@@ -434,7 +475,10 @@ export class App {
     clearInterval(this.timer);
     this.result.set(result);
     this.phase.set(result ? 'done' : 'ask');
-    if (result && result.kind !== 'error') this.save(result);
+    if (result && result.kind !== 'error') {
+      this.save(result);
+      this.syncUrl();
+    }
   }
 
   // --- saved results -----------------------------------------------------------------------
@@ -483,7 +527,9 @@ export class App {
     this.notice.set('');
     this.result.set(saved.result);
     this.savedAt.set(saved.savedAt);
+    this.shared.set(false);
     this.phase.set('done');
+    this.syncUrl();
     return true;
   }
 

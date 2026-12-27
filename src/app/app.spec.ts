@@ -139,3 +139,53 @@ describe('App saved results', () => {
     expect(fetchSpy).toHaveBeenCalled();
   });
 });
+
+describe('App shared proof links', () => {
+  // Alice (1500) beat Bob (2100), who beat GM Magnus (3200), both games on Lichess.
+  const proof = 'Alice.1500~wb.tp6j40.VWf3bknq~Bob.2100~wz.tp6j41.RfCXnhqp~Magnus.3200.GM';
+  let fetchSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    fetchSpy = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetchSpy);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function open(query: string) {
+    history.replaceState(null, '', query);
+    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('shows the chain from the link straight away, without searching', async () => {
+    const page = await open(`/?me=Alice&vs=Magnus&span=42&proof=${proof}`);
+    expect(page.querySelector('.verdict')?.textContent).toContain('Yes.');
+    expect(page.querySelector('.summary')?.textContent).toContain('in 2 games');
+    expect(
+      [...page.querySelectorAll('.player a')].map((a) =>
+        a.textContent?.trim().replace(/\s+/g, ' '),
+      ),
+    ).toEqual(['Alice', 'Bob', 'GM Magnus']);
+    expect(page.querySelector('.link a')?.getAttribute('href')).toBe(
+      'https://lichess.org/VWf3bknq',
+    );
+    expect(page.querySelector('.chip')?.textContent).toContain('42 days');
+    expect(page.querySelector('.note')?.textContent).toContain('Shared proof');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('searches normally when the proof is for different players', async () => {
+    const page = await open(`/?me=Carol&vs=Magnus&proof=${proof}`);
+    expect(page.querySelector('.verdict')).toBeNull();
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  it('searches normally when the proof is malformed', async () => {
+    const page = await open('/?me=Alice&vs=Magnus&proof=Alice.1500~nonsense~Magnus.3200');
+    expect(page.querySelector('.verdict')).toBeNull();
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+});
