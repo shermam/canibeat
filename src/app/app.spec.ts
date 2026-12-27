@@ -65,3 +65,77 @@ describe('App on Chess.com', () => {
     expect(input.value).toBe('Hikaru');
   });
 });
+
+describe('App saved results', () => {
+  const player = (name: string, rating: number) => ({ id: name.toLowerCase(), name, rating });
+  const saved = (savedAt: number) => ({
+    key: 'lichess|alice|bob|auto',
+    savedAt,
+    days: 42,
+    progress: { players: 3, games: 500, reachable: 10, canReach: 4 },
+    elapsed: 30,
+    result: {
+      kind: 'chain',
+      games: 1,
+      draws: 0,
+      rows: [
+        { kind: 'player', player: player('Alice', 1500), icon: 'pawn', end: true },
+        {
+          kind: 'link',
+          link: {
+            from: player('Alice', 1500),
+            to: player('Bob', 2800),
+            draw: false,
+            url: 'https://lichess.org/abc',
+            speed: 'blitz',
+            at: savedAt,
+          },
+        },
+        { kind: 'player', player: player('Bob', 2800), icon: 'king', end: true },
+      ],
+    },
+  });
+  let fetchSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    history.replaceState(null, '', '/?me=Alice&vs=Bob');
+    fetchSpy = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetchSpy);
+    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows a saved chain after a refresh without searching again', async () => {
+    localStorage.setItem('canibeat.results', JSON.stringify([saved(Date.now() - 5 * 60_000)]));
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.verdict')?.textContent).toContain('Yes.');
+    expect(page.querySelector('.chain')?.textContent).toContain('Bob');
+    expect(page.querySelector('.note')?.textContent).toContain('Saved result from 5 minutes ago');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('searches again when asked', async () => {
+    localStorage.setItem('canibeat.results', JSON.stringify([saved(Date.now())]));
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    (page.querySelector('.inline-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(page.querySelector('.title')?.textContent).toContain('Can Alice beat Bob?');
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  it('ignores saved results older than a week', async () => {
+    localStorage.setItem(
+      'canibeat.results',
+      JSON.stringify([saved(Date.now() - 8 * 24 * 3600_000)]),
+    );
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.verdict')).toBeNull();
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+});
