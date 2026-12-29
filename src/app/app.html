@@ -127,6 +127,55 @@
           </p>
         </div>
       </main>
+      <section class="explain" aria-label="How it works">
+        <h2>How it works</h2>
+        <ol>
+          <li>
+            <strong>Pick two players.</strong> You, and the player you want to beat, on Lichess or
+            Chess.com. By default that is Magnus Carlsen.
+          </li>
+          <li>
+            <strong>The search runs from both ends.</strong> From your side it collects the players
+            you beat, then the players they beat. From the other side it collects everyone who beat
+            your opponent, then everyone who beat them.
+          </li>
+          <li>
+            <strong>When one player is on both sides, the chain is complete.</strong> You see every
+            game in it, each one a link to where it was played, and you can share the chain as
+            proof.
+          </li>
+        </ol>
+
+        <h2>Good to know</h2>
+        <dl>
+          <dt>Which games count?</dt>
+          <dd>
+            Rated games of standard chess, at any time control, played inside the period. People get
+            better over time, so old wins prove little.
+          </dd>
+          <dt>What is the Auto period?</dt>
+          <dd>
+            It goes back to your opponent's most recent loss, and never less than 30 days. Without a
+            loss in the period there is nothing for a chain to end on.
+          </dd>
+          <dt>What if there is no chain?</dt>
+          <dd>
+            You see the closest one found: a chain where one link is a draw, or how far each side
+            got and the rating gap between them.
+          </dd>
+          <dt>How long does it take?</dt>
+          <dd>
+            Usually a minute or two. Everything runs in your browser, reading one player's games at
+            a time, and a chain typically needs five to twenty players.
+          </dd>
+          <dt>Does this mean I can really beat them?</dt>
+          <dd>
+            No. Chess is not transitive. But every game in the chain is real, and it is a fun way to
+            see how few games separate you from the best players in the world.
+          </dd>
+        </dl>
+        <p><a href="about/">More about Can I Beat</a></p>
+      </section>
     }
 
     @case ('searching') {
